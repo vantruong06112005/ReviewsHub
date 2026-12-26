@@ -1,10 +1,10 @@
 # ReviewHub 0.2 • Windows x64
 ## Chạy lần đầu
-1. Giải nén trọn gói vào thư mục riêng, ví dụ Downloads\ReviewHub-02. Chạy INSTALL_E.cmd để chép vào E:\ReviewHub\local-0.2 và khởi động. Không giải nén vào chính thư mục đích. Nếu không có ổ E, dùng START.cmd tại thư mục vừa giải nén.
-2. Giữ cửa sổ lệnh mở. Truy cập http://127.0.0.1:3000 nếu trình duyệt chưa tự mở. Chỉ máy này truy cập được. Nếu cổng bận, đóng ứng dụng đang dùng cổng hoặc đổi PORT trong START.cmd.
+1. Giải nén trọn gói vào thư mục riêng, ví dụ Downloads\ReviewHub-02. Chạy INSTALL.cmd để cài vào E:\ReviewHub\local-0.2. Không giải nén vào chính thư mục đích. Có thể chạy trực tiếp START.cmd tại thư mục vừa giải nén.
+2. START.cmd kiểm tra cổng 3000 và chạy server nền tại http://127.0.0.1:3000. Nếu cổng bận, script báo lỗi và không dừng ứng dụng khác. Dùng HEALTH_CHECK.cmd để kiểm tra trạng thái.
 3. Tạo ngay tài khoản đầu tiên trên máy riêng. Tài khoản đầu tiên là quản trị viên. Tên gồm chữ Latin, số, dấu chấm, gạch dưới hoặc gạch ngang. Dùng mật khẩu riêng ít nhất 10 ký tự. Chưa có chức năng quên mật khẩu.
 4. Đăng xuất → Đăng ký tài khoản → Doanh nghiệp → tạo khảo sát. Đăng xuất và đăng ký Cộng tác viên → nhận việc → gửi phản hồi trong 15 phút. Đăng nhập quản trị để duyệt. Bấm Làm mới để đồng bộ khi dùng nhiều hồ sơ trình duyệt.
-5. Ctrl+C để dừng. Lần sau chạy START.cmd trong thư mục đã cài. Không chạy lại bộ cài. Tệp ReviewHub.html là bản thử nghiệm cũ độc lập, dữ liệu cũ không tự chuyển.
+5. Dùng STOP.cmd để dừng, RESTART.cmd để khởi động lại. BACKUP.cmd tạo snapshot khi server đã dừng. RESTORE.cmd yêu cầu server dừng. Lần sau chạy START.cmd trong thư mục đã cài. Tệp ReviewHub.html là bản thử nghiệm cũ độc lập, dữ liệu cũ không tự chuyển.
 
 ## Vận hành
 - Chỉ dùng dữ liệu thử. Không mở cổng ra Internet. Số tiền, yêu cầu rút và gói dịch vụ đều mô phỏng. Một tài khoản chỉ tham gia một lần cho mỗi chiến dịch, kể cả sau khi bị từ chối. Nếu bỏ quá hạn trước khi gửi thì có thể nhận lại.

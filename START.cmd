@@ -1,9 +1,5 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "PORT=3000"
-set "RH_DATA=%CD%\data"
-echo ReviewHub local - Ctrl+C to stop.
-set "RH_OPEN=1"
-"%CD%\node.exe" server.js
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\control.ps1" start
 pause

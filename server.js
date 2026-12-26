@@ -27,6 +27,20 @@ CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY,worker INTEGER,amount I
 CREATE TABLE IF NOT EXISTS places(id INTEGER PRIMARY KEY,owner INTEGER,title TEXT,url TEXT);
 CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY,actor TEXT,event TEXT,stamp TEXT DEFAULT CURRENT_TIMESTAMP);
 `);
+if (!all("PRAGMA table_info(users)").some((column) => column.name === "locked"))
+  db.exec("ALTER TABLE users ADD COLUMN locked INTEGER NOT NULL DEFAULT 0");
+if (!all("PRAGMA table_info(sessions)").some((column) => column.name === "sid")) {
+  db.exec("ALTER TABLE sessions ADD COLUMN sid TEXT");
+  for (const session of all("SELECT token FROM sessions WHERE sid IS NULL"))
+    run("UPDATE sessions SET sid=? WHERE token=?", rand(), session.token);
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS sessions_sid ON sessions(sid)");
+}
+if (!all("PRAGMA table_info(sessions)").some((column) => column.name === "created"))
+  db.exec("ALTER TABLE sessions ADD COLUMN created INTEGER NOT NULL DEFAULT 0");
+if (!all("PRAGMA table_info(sessions)").some((column) => column.name === "agent"))
+  db.exec("ALTER TABLE sessions ADD COLUMN agent TEXT NOT NULL DEFAULT ''");
+if (!all("PRAGMA table_info(jobs)").some((column) => column.name === "status"))
+  db.exec("ALTER TABLE jobs ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
 const app = express(),
   origin = "http://127.0.0.1:" + port;
 function check(ok, message = "Dữ liệu không hợp lệ", status = 400) {
@@ -88,7 +102,8 @@ function balance(id) {
     id,
   ).n;
 }
-let attempts = [];
+let registrationAttempts = [];
+const loginFailures = new Map();
 app.post("/api/:op", async (req, res) => {
   const op = req.params.op,
     b = req.body || {},
@@ -98,21 +113,31 @@ app.post("/api/:op", async (req, res) => {
     (req.headers.cookie || "").match(/(?:^|; *)rh=([a-f0-9]+)/)?.[1] || "",
   );
   const u = one(
-    "SELECT id,name,role,plan FROM users JOIN sessions ON uid=id WHERE token=?",
+    "SELECT id,name,role,plan FROM users JOIN sessions ON uid=id WHERE token=? AND locked=0",
     token,
   );
   const first = !one("SELECT id FROM users LIMIT 1");
   if (op === "me") return res.json({ first, u });
   if (["login", "register"].includes(op)) {
-    attempts = attempts.filter((t) => now - t < 60000);
-    check(attempts.length < 25, "Thử lại sau một phút", 429);
-    attempts.push(now);
     const name = str(b.name, 40).toLowerCase(),
       p = str(b.password, 128);
     check(
       /^[a-z0-9._-]{3,40}$/.test(name) && p.length >= 10,
       "Tên 3–40 ký tự a-z, số, dấu . _ - và mật khẩu từ 10 ký tự",
     );
+    if (op === "register") {
+      registrationAttempts = registrationAttempts.filter((t) => now - t < 60000);
+      check(registrationAttempts.length < 25, "Thử đăng ký lại sau một phút", 429);
+      registrationAttempts.push(now);
+    } else {
+      for (const [key, times] of loginFailures) {
+        const fresh = times.filter((t) => now - t < 60000);
+        if (fresh.length) loginFailures.set(key, fresh);
+        else loginFailures.delete(key);
+      }
+      const recent = loginFailures.get(name) || [];
+      check(recent.length < 5, "Tài khoản tạm khóa đăng nhập; thử lại sau một phút", 429);
+    }
     let user = one("SELECT * FROM users WHERE name=?", name);
     if (op === "register") {
       check(!user, "Tên đã dùng");
@@ -133,19 +158,28 @@ app.post("/api/:op", async (req, res) => {
       };
     } else {
       const [salt, h] = user?.hash.split(":") || [rand(), "00".repeat(32)];
-      check(
-        crypto.timingSafeEqual(hash(p, salt), Buffer.from(h, "hex")) && user,
-        "Sai thông tin đăng nhập",
-        401,
+      const passwordMatches = crypto.timingSafeEqual(
+        hash(p, salt),
+        Buffer.from(h, "hex"),
       );
+      if (!user || user.locked || !passwordMatches) {
+        if (loginFailures.size >= 1000 && !loginFailures.has(name))
+          loginFailures.delete(loginFailures.keys().next().value);
+        loginFailures.set(name, [...(loginFailures.get(name) || []), now]);
+        check(false, "Sai thông tin đăng nhập hoặc tài khoản đang bị khóa", 401);
+      }
+      loginFailures.delete(name);
     }
     const t = rand();
     run("DELETE FROM sessions WHERE token=?", token);
     run(
-      "INSERT INTO sessions VALUES(?,?,?)",
+      "INSERT INTO sessions(token,uid,until,sid,created,agent) VALUES(?,?,?,?,?,?)",
       digest(t),
       user.id,
       now + 28800000,
+      rand(),
+      now,
+      str(req.headers["user-agent"] || "Trình duyệt", 300),
     );
     res.cookie("rh", t, {
       httpOnly: true,
@@ -168,9 +202,12 @@ app.post("/api/:op", async (req, res) => {
   if (op === "list") {
     const jobs = all(
       "SELECT * FROM jobs " +
-        (biz ? "WHERE owner=?" : "") +
+        (worker
+          ? "WHERE status='active' AND (qty>(SELECT count(*) FROM answers a WHERE a.job=jobs.id AND a.state!='rejected') OR EXISTS(SELECT id FROM answers a WHERE a.job=jobs.id AND a.worker=?))"
+          : "") +
+        (biz ? (worker ? " AND owner=?" : "WHERE owner=?") : "") +
         " ORDER BY id DESC",
-      ...(biz ? [id] : []),
+      ...(worker || biz ? [id] : []),
     );
     for (const j of jobs) {
       j.left =
@@ -183,6 +220,7 @@ app.post("/api/:op", async (req, res) => {
         "SELECT count(*) n FROM answers WHERE job=? AND state='approved'",
         j.id,
       ).n;
+      j.activity = one("SELECT count(*) n FROM answers WHERE job=?", j.id).n;
       j.answers = all(
         "SELECT * FROM answers WHERE job=?" +
           (worker ? " AND worker=?" : biz ? " AND state='approved'" : ""),
@@ -211,8 +249,16 @@ app.post("/api/:op", async (req, res) => {
               " ORDER BY ledger.id DESC",
             ...(worker ? [id] : []),
           ),
-      users: admin ? all("SELECT id,name,role,plan FROM users") : [],
+      users: admin ? all("SELECT id,name,role,plan,locked FROM users") : [],
       logs: admin ? all("SELECT * FROM logs ORDER BY id DESC LIMIT 50") : [],
+      sessions: all("SELECT sid,created,until,agent,token FROM sessions WHERE uid=? ORDER BY created DESC", id)
+        .map(({ sid, created, until, agent, token: sessionToken }) => ({
+          id: sid,
+          created,
+          until,
+          agent,
+          current: sessionToken === token,
+        })),
     });
   }
   if (op === "backup") {
@@ -250,10 +296,51 @@ app.post("/api/:op", async (req, res) => {
     }
   }
   const n = () => num(b.id, 1, 1e9);
-  let ref = b.id || "";
+  let ref = b.id || "",
+    clearSession = false,
+    sessionMessage = "";
   db.exec("BEGIN IMMEDIATE");
   try {
     switch (op) {
+      case "password": {
+        const current = str(b.currentPassword, 128),
+          next = str(b.newPassword, 128);
+        check(next.length >= 10, "Mật khẩu mới cần ít nhất 10 ký tự");
+        const user = one("SELECT hash FROM users WHERE id=?", id),
+          [salt, oldHash] = user.hash.split(":");
+        check(
+          crypto.timingSafeEqual(hash(current, salt), Buffer.from(oldHash, "hex")),
+          "Mật khẩu hiện tại không đúng",
+          401,
+        );
+        const nextSalt = rand();
+        run(
+          "UPDATE users SET hash=? WHERE id=?",
+          nextSalt + ":" + hash(next, nextSalt).toString("hex"),
+          id,
+        );
+        run("DELETE FROM sessions WHERE uid=?", id);
+        clearSession = true;
+        sessionMessage = "Đổi mật khẩu thành công. Hãy đăng nhập lại.";
+        break;
+      }
+      case "logout-all": {
+        run("DELETE FROM sessions WHERE uid=?", id);
+        clearSession = true;
+        sessionMessage = "Đã đăng xuất khỏi tất cả thiết bị.";
+        break;
+      }
+      case "session": {
+        const sid = str(b.sessionId, 80);
+        const target = one("SELECT token FROM sessions WHERE sid=? AND uid=?", sid, id);
+        check(target, "Phiên đăng nhập không còn tồn tại", 404);
+        run("DELETE FROM sessions WHERE sid=? AND uid=?", sid, id);
+        if (target.token === token) {
+          clearSession = true;
+          sessionMessage = "Đã thu hồi phiên hiện tại. Hãy đăng nhập lại.";
+        } else sessionMessage = "Đã thu hồi phiên đăng nhập.";
+        break;
+      }
       case "create":
         allow(biz);
         ref = run(
@@ -265,9 +352,36 @@ app.post("/api/:op", async (req, res) => {
           b.kind === "web" ? "web" : "survey",
         ).lastInsertRowid;
         break;
+      case "campaign": {
+        allow(biz);
+        const job = one("SELECT id FROM jobs WHERE id=? AND owner=?", n(), id);
+        check(job, "Không tìm thấy chiến dịch", 404);
+        check(["active", "paused"].includes(b.action), "Trạng thái không hợp lệ");
+        run("UPDATE jobs SET status=? WHERE id=? AND owner=?", b.action, n(), id);
+        ref = n();
+        break;
+      }
+      case "campaign-edit": {
+        allow(biz);
+        const job = one("SELECT id,status FROM jobs WHERE id=? AND owner=?", n(), id);
+        check(job, "Không tìm thấy chiến dịch", 404);
+        check(job.status === "paused", "Tạm dừng chiến dịch trước khi sửa");
+        check(!one("SELECT id FROM answers WHERE job=? LIMIT 1", n()), "Không thể sửa chiến dịch đã có người tham gia");
+        run(
+          "UPDATE jobs SET title=?,qty=?,pay=? WHERE id=? AND owner=?",
+          str(b.title),
+          num(b.qty, 1, 1000),
+          num(b.pay, 0, 1e7),
+          n(),
+          id,
+        );
+        ref = n();
+        break;
+      }
       case "claim": {
         allow(worker);
         const j = one("SELECT * FROM jobs WHERE id=?", n());
+        check(j && j.status === "active", "Chiến dịch đang tạm dừng hoặc đã đóng", 409);
         check(
           j &&
             j.qty >
@@ -289,6 +403,20 @@ app.post("/api/:op", async (req, res) => {
           id,
           now + 900000,
         );
+        break;
+      }
+      case "release": {
+        allow(worker);
+        check(
+          run(
+            "DELETE FROM answers WHERE job=? AND worker=? AND state='held'",
+            n(),
+            id,
+          ).changes,
+          "Không còn suất đang giữ để trả",
+          409,
+        );
+        ref = n();
         break;
       }
       case "submit": {
@@ -379,6 +507,24 @@ app.post("/api/:op", async (req, res) => {
           ).changes,
         );
         break;
+      case "account": {
+        allow(admin);
+        const target = num(b.id, 1, 1e9);
+        check(typeof b.locked === "boolean", "Trạng thái khóa không hợp lệ");
+        check(target !== id, "Không thể tự khóa tài khoản quản trị", 400);
+        const account = one("SELECT id,name,role FROM users WHERE id=?", target);
+        check(account && account.role !== "admin", "Không tìm thấy tài khoản hoặc không thể khóa quản trị viên", 400);
+        check(
+          run(
+            "UPDATE users SET locked=? WHERE id=?",
+            b.locked ? 1 : 0,
+            target,
+          ).changes,
+        );
+        if (b.locked) run("DELETE FROM sessions WHERE uid=?", target);
+        else loginFailures.delete(account.name);
+        break;
+      }
       case "place": {
         allow(biz);
         const url = str(b.url, 1000);
@@ -440,6 +586,10 @@ app.post("/api/:op", async (req, res) => {
         if (!r.ok) console.warn("Telegram error");
       })
       .catch(() => console.warn("Telegram offline"));
+  if (clearSession) {
+    res.clearCookie("rh");
+    return res.json({ message: sessionMessage });
+  }
   res.json({});
 });
 app.use((e, req, res, next) =>

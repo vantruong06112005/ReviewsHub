@@ -10,4 +10,4 @@ Ngày 2026-12-26: tiếp tục Node.js + Express + SQLite + frontend tĩnh cho a
 
 ## D-003 Git history
 
-Bundle có refs cũ nhưng `.git` đang được mount chỉ đọc. Không tạo repo mới hoặc ghi đè history trong lượt audit.
+Bundle history được nạp vào refs `bundle/*` và tags, không checkout nhánh để tránh ghi đè source. `main` hiện là root commit riêng `7fc69af`, không phải descendant của bundle `b64f2de`. Không tự tạo merge commit; chủ repo quyết định cách nối hai lịch sử.

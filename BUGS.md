@@ -1,8 +1,8 @@
 # Bugs và hạn chế đã biết
 
-- Repo working copy chưa có commit; source là untracked. Bundle có lịch sử/tag nhưng không thể fetch vào `.git` do mount read-only.
-- START.cmd dùng `pause` sau server; chưa có STOP/RESTART/HEALTH_CHECK/UPDATE chính thức.
-- Rate limit đăng nhập chỉ nằm trong RAM và chưa giới hạn riêng từng tài khoản/IP.
-- Không có reset mật khẩu, 2FA, upload bằng chứng, scheduler bền vững, dispute workflow hoặc kiểm tra file.
-- Browser UI Windows và đóng gói sạch chưa được nghiệm thu.
+- UPDATE.cmd chưa triển khai; hiện từ chối thay đổi file. Cài sạch và browser auto-open qua START.cmd chưa được kiểm chứng.
+- Dashboard chưa có biểu đồ, dark/light mode, sidebar thu gọn, bảng tìm kiếm/lọc/phân trang hoặc thống kê đầy đủ theo kỳ.
+- Brute-force lockout riêng theo username reset khi restart; tài khoản admin không thể khóa và chưa có 2FA/recovery.
+- Chưa có quên mật khẩu/khôi phục, 2FA, upload bằng chứng, scheduler bền vững hoặc dispute workflow.
+- Cài sạch Windows và browser auto-open qua START.cmd chưa được nghiệm thu.
 - `sqlite3`, Ollama, GitHub CLI không có trong PATH.

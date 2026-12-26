@@ -1,7 +1,7 @@
 # Handover
 
-Trạng thái tại 2026-12-26: source 0.2.0 hiện có; `npm test` trên Windows PASS (36 API assertions). Đọc PROJECT_STATUS.md và TEST_RESULTS.md trước khi tiếp tục.
+Trạng thái tại 2026-12-26: source 0.2.0 hiện có; Node 24 Windows regression PASS (100 API requests + schema migration). Đọc PROJECT_STATUS.md và TEST_RESULTS.md trước khi tiếp tục.
 
-Blocker: `.git` mount chỉ đọc nên bundle chưa được fetch vào working repo; source đang untracked. Không tạo commit hoặc repo mới để né policy. Test localhost yêu cầu quyền thực thi vượt sandbox và đã được cấp cho lần test vừa rồi.
+Git bundle đã được fetch vào `refs/remotes/bundle/main`, `refs/remotes/bundle/release/local-02` và tags. `main`/`origin/main` đang ở root commit `7fc69af`; bundle history (`b64f2de` trở về `32288f0`) là ancestry riêng, chưa nối với `main`. Người dùng đã tự commit và xác nhận push; agent không tạo commit/push. Working tree có thể có thay đổi tài liệu từ lần cập nhật handover này.
 
-Tiếp theo: xác nhận UI Windows, hoàn thiện bộ script vận hành không phá dữ liệu, sau đó sửa theo từng module. Ollama/gh/sqlite3 CLI không có trong PATH; SQLite runtime vẫn có qua `node:sqlite`.
+Tiếp theo: browser smoke test campaign edit/session controls và search/filter; xác nhận trình duyệt tự mở qua START.cmd; kiểm tra cài sạch và hoàn thiện update/rollback an toàn. Phase 2 có lockout username (RAM-only), Admin lock/unlock Business/Worker, đổi mật khẩu, revoke-all và quản lý/revoke từng session; API regression PASS. Business có pause/resume và chỉnh campaign chưa có người tham gia. Worker chỉ thấy campaign còn suất hoặc nhiệm vụ của mình và có thể trả suất held. Marketplace có search/filter client-side trên dữ liệu phân quyền. Admin dashboard hiện thêm tổng quan user và hướng dẫn khởi tạo Business khi trống. Tiếp tục recovery/2FA, báo cáo tài chính/biểu đồ và các module roadmap. Lifecycle scripts và empty states đã test trên dữ liệu tạm; port bận không làm dừng process khác. Ollama/gh/sqlite3 CLI không có trong PATH; SQLite runtime vẫn có qua `node:sqlite`.
