@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>ReviewHub • Không gian làm việc</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1080px;
+      padding: 24px;
+      color: #162942;
+      background: #f4f6fa;
+      font: 16px/1.55 system-ui;
+    }
+    header,
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 36px;
+    }
+    strong {
+      font-size: 24px;
+      letter-spacing: -1px;
+    }
+    em {
+      color: #5143db;
+      font-style: normal;
+    }
+    section {
+      background: linear-gradient(115deg, #202451, #483ac4);
+      color: white;
+      border-radius: 20px;
+      padding: 30px;
+      margin-bottom: 22px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0 0 12px;
+    }
+    h1 {
+      font-size: clamp(24px, 4vw, 36px);
+    }
+    article,
+    details {
+      border-radius: 16px;
+      background: white;
+      border: 1px solid #dee4f0;
+      padding: 22px;
+      margin: 14px 0;
+      overflow-wrap: anywhere;
+    }
+    nav {
+      gap: 6px;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid #d3dbea;
+      max-width: 100%;
+    }
+    input,
+    textarea,
+    select {
+      display: block;
+      width: 100%;
+      margin: 5px 0 14px;
+      background: #fbfcff;
+    }
+    textarea {
+      min-height: 105px;
+    }
+    button,
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button {
+      background: #5143db;
+      color: white;
+      border: none;
+      font-size: 14px;
+    }
+    button:hover {
+      filter: brightness(0.9);
+    }
+    nav button,
+    header button {
+      background: white;
+      color: #475770;
+    }
+    nav .on {
+      background: #162942;
+      color: white;
+    }
+    small,
+    footer {
+      color: #516482;
+    }
+    footer {
+      margin: 32px 0;
+      font-size: 14px;
+    }
+    .auth {
+      max-width: 480px;
+      margin: 6vh auto;
+    }
+    form {
+      margin-top: 16px;
+    }
+    progress {
+      width: 100%;
+      accent-color: #138673;
+    }
+    aside {
+      border-left: 4px solid #9387ff;
+      padding: 14px;
+      background: #f5f6fc;
+      margin: 14px 0;
+      white-space: pre-wrap;
+    }
+    .row > * {
+      flex: 1;
+      min-width: 130px;
+    }
+    summary {
+      color: #5143db;
+    }
+    section b {
+      display: block;
+      font-size: 26px;
+    }
+    img {
+      max-width: 100%;
+    }
+    #msg:not(:empty) {
+      background: #fff3ce;
+      padding: 15px;
+      border-radius: 10px;
+      white-space: pre-wrap;
+      margin: 12px 0;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #e4e9f1;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+  </style>
+  <header>
+    <strong>◈ Review<em>Hub</em></strong>
+    <div id="user"></div>
+  </header>
+  <div id="msg" role="status"></div>
+  <main></main>
+  <footer>
+    ReviewHub 0.2 · Chạy trên máy này · Chỉ dùng dữ liệu thử. Mọi khoản tiền đều
+    là mô phỏng.
+  </footer>
+  <script src="app.js"></script>
+</html>

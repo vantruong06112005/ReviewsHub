@@ -1,0 +1,44 @@
+
+> reviewhub@0.2.0 test
+> node test.js
+
+1 register 200
+2 register 200
+3 register 200
+4 register 200
+5 register 200
+6 register 403
+7 list 401
+8 list 403
+9 create 403
+10 create 200
+11 list 200
+PASS race
+12 submit 400
+13 submit 200
+14 approve 403
+15 reject 200
+16 claim 200
+17 submit 400
+18 submit 200
+19 approve 200
+20 approve 409
+21 list 200
+22 withdraw 400
+23 withdraw 200
+24 deny 200
+25 list 200
+26 place 200
+27 place 400
+28 plan 200
+29 place 200
+30 list 200
+31 backup 200
+32 remove 200
+33 login 200
+34 list 200
+35 logout 200
+36 list 401
+PASS restart+restore
+PASS website rating widget
+PASS Chromium 360px admin, business, worker, submit, approve, reload

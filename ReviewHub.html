@@ -1,0 +1,51 @@
+<!doctype html><html lang=vi><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ReviewHub • Khảo sát nội bộ</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:980px;padding:5vw 20px;background:#f4f6fb;color:#192548;font:16px/1.55 system-ui}header,section,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}strong{font-size:24px;letter-spacing:-1px}span{color:#5842ca}small{color:#54627b}section{margin:24px 0}article,form{background:white;padding:22px;border-radius:16px;border:1px solid #dee4f0;flex:1;min-width:180px;margin-bottom:14px;overflow-wrap:anywhere}section article:first-child,button{background:#5037bc;color:white}b{font-size:26px;display:block}button,input,textarea{font:inherit;padding:10px 15px;border-radius:10px;border:1px solid #dde1ee}button{cursor:pointer;font-weight:600;font-size:14px}button:hover{filter:brightness(.9)}nav button:not(.on),header button{background:white;color:#354368}input,textarea{width:100%;margin:6px 0 14px}h3{margin:0}p{white-space:pre-wrap}progress{width:100%;accent-color:#149883}footer{font-size:14px;color:#53647b}
+</style>
+<header><strong>Review<span>Hub</span></strong><small>● Bản thử nghiệm ngoại tuyến</small><button onclick="backup()">Sao lưu JSON</button></header>
+<section id="stats"></section><nav id="tabs"></nav><main></main>
+<footer>Chỉ dùng để thử các vai trò trên cùng một máy. Dữ liệu lưu trong trình duyệt. Hãy sao lưu trước khi đổi tên, di chuyển tệp hoặc xóa dữ liệu trình duyệt.</footer>
+<script>
+const key='reviewhub-local-01', main=document.querySelector('main'), roles=['Doanh nghiệp','Cộng tác viên','Quản trị']
+let data=JSON.parse(localStorage.getItem(key)||'[]'),role=0
+const money=n=>n.toLocaleString('vi-VN')+' đ', esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function backup(){
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='ReviewHub.json';a.click()
+}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(data))}catch{alert('Không lưu được. Hãy sao lưu JSON trước khi đóng trang.');return}
+ draw(role)
+}
+function create(f){
+ if(!f.question.value.trim())return
+ data.unshift({q:f.question.value.trim(),limit:+f.qty.value,pay:+f.pay.value,answers:[]});save()
+}
+function submitAnswer(i,f){
+ let c=data[i],s=f.answer.value.trim()
+ if(!s||c.answers.some(a=>a.s.toLowerCase()===s.toLowerCase()))return alert('Hãy nhập phản hồi mới, không trùng lặp.')
+ if(c.answers.filter(a=>a.state!==2).length<c.limit){c.answers.push({s,state:0});save()}
+}
+function decide(i,j,state){
+ let a=data[i].answers[j];if(!a.state){a.state=state;save()}
+}
+function draw(r){
+ role=r
+ let pending=0,total=0,open=0
+ document.querySelector('#tabs').innerHTML=roles.map((v,i)=>'<button class="'+(i===r?'on':'')+'" onclick="draw('+i+')">'+v+'</button>').join('')
+ let cards=data.map((c,i)=>{
+ let done=c.answers.filter(a=>a.state===1).length,wait=c.answers.filter(a=>!a.state).length,left=c.limit-done-wait
+ pending+=wait;total+=done*c.pay;if(left)open++
+ let html='<article><small>'+(left?'Đang nhận phản hồi':wait?'Đang chờ duyệt':'Đã hoàn tất')+' · '+money(c.pay)+'/lượt</small><h3>'+esc(c.q)+'</h3><progress max="'+c.limit+'" value="'+done+'"></progress><small>'+done+'/'+c.limit+' đã duyệt · '+wait+' chờ duyệt</small>'
+ if(r===1&&left)html+='<form onsubmit="submitAnswer('+i+',this);return false"><textarea name="answer" placeholder="Nhập phản hồi nội bộ" required maxlength="2000"></textarea><button>Gửi phản hồi</button></form>'
+ c.answers.forEach((a,j)=>{
+ if(r===0&&a.state!==1)return
+ html+='<hr><p>'+esc(a.s)+'</p><small>'+['Chờ duyệt','Đã duyệt','Từ chối'][a.state]+'</small> '
+ if(r===2&&!a.state)html+='<button onclick="decide('+i+','+j+',1)">Duyệt</button> <button onclick="decide('+i+','+j+',2)">Từ chối</button>'
+ })
+ return html+'</article>'
+ }).join('')
+ document.querySelector('#stats').innerHTML='<article>Đang nhận phản hồi<b>'+open+'</b></article><article>Chờ duyệt<b>'+pending+'</b></article><article>Tiền thưởng mô phỏng<b>'+money(total)+'</b></article>'
+ main.innerHTML='<h2>'+['Khảo sát nội bộ','Gửi ý kiến','Duyệt phản hồi'][r]+'</h2>'+(r===0?'<form onsubmit="create(this);return false">Câu hỏi khảo sát<input name="question" required maxlength="300" placeholder="Bạn gặp khó khăn gì khi đặt hàng?">Số phản hồi cần thu<input type="number" name="qty" min="1" max="1000" value="1" required>Thưởng mỗi lượt được duyệt (đồng, mô phỏng)<input type="number" name="pay" min="0" max="10000000" value="10000" required><button>Tạo khảo sát</button></form>':'')+(cards||'<p>Chưa có khảo sát. Hãy tạo khảo sát ở mục Doanh nghiệp.</p>')
+}
+draw(0)
+</script></html>
